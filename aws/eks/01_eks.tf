@@ -107,6 +107,14 @@ resource "aws_eks_node_group" "default_node_group_br" {
     value  = "true"
     effect = "NO_EXECUTE"
   }
+
+  # Removed by istiod (taint.enabled) once istio-cni and ztunnel are Ready on the node.
+  # CoreDNS, istiod and cilium-operator must tolerate it, otherwise a cold start deadlocks.
+  taint {
+    key    = "cni.istio.io/not-ready"
+    value  = "true"
+    effect = "NO_SCHEDULE"
+  }
 }
 
 resource "null_resource" "add_karpenter_tag" {
