@@ -32,17 +32,57 @@ data "tls_certificate" "eks_tls" {
   url = aws_eks_cluster.main.identity[0].oidc[0].issuer
 }
 
-data "aws_ssm_parameter" "eks_ami_release_version" {
-  name = "/aws/service/eks/optimized-ami/${aws_eks_cluster.main.version}/amazon-linux-2023/arm64/standard/recommended/release_version"
+# Specifying both volumes keeps Bottlerocket's OS/data EBS layout explicit.
+# No AMI, security group, user data or instance type here, so EKS keeps supplying them
+# (cluster security group, node bootstrap settings including max-pods).
+resource "aws_launch_template" "default_node_group" {
+  name_prefix = "${aws_eks_cluster.main.name}-default-node-group-"
+
+  # OS volume
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      volume_size           = 6
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  # Data volume (container images, logs, ephemeral storage)
+  block_device_mappings {
+    device_name = "/dev/xvdb"
+
+    ebs {
+      volume_size           = 20
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
+  }
+
+  # EKS defaults the hop limit to 2 for custom launch templates; keep the current value of 1.
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
 }
 
 resource "aws_eks_node_group" "default_node_group" {
   cluster_name    = aws_eks_cluster.main.name
-  node_group_name = "default_node_group"
+  node_group_name = "default_node_group_br"
   node_role_arn   = aws_iam_role.node_group.arn
-  subnet_ids      = var.vpc.subnet_ids.node
-  release_version = nonsensitive(data.aws_ssm_parameter.eks_ami_release_version.value)
-  # release_version = "1.36.3-20260827"
+  subnet_ids      = [var.vpc.subnet_ids.node[0]]
+  # Bottlerocket release version: <os version>-<commit>, from SSM
+  # /aws/service/bottlerocket/aws-k8s-<k8s version>/arm64/<os version>/image_version
+  release_version = "1.72.0-69243314"
+
+  launch_template {
+    id      = aws_launch_template.default_node_group.id
+    version = aws_launch_template.default_node_group.latest_version
+  }
 
   scaling_config {
     desired_size = var.node_group.desired_size
@@ -53,10 +93,11 @@ resource "aws_eks_node_group" "default_node_group" {
   depends_on = [
     aws_iam_role_policy_attachment.node_group_AmazonEKSWorkerNodePolicy,
     aws_iam_role_policy_attachment.node_group_AmazonEC2ContainerRegistryPullOnly,
-    aws_iam_role_policy_attachment.node_group_AmazonEKS_CNI_Policy
+    aws_iam_role_policy_attachment.node_group_AmazonEKS_CNI_Policy,
+    aws_iam_role_policy_attachment.node_group_AmazonSSMManagedInstanceCore
   ]
 
-  ami_type = "AL2023_ARM_64_STANDARD"
+  ami_type = "BOTTLEROCKET_ARM_64"
 
   instance_types = var.node_group.node_instance_type
 
@@ -64,6 +105,10 @@ resource "aws_eks_node_group" "default_node_group" {
     key    = "node.cilium.io/agent-not-ready"
     value  = "true"
     effect = "NO_EXECUTE"
+  }
+
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
