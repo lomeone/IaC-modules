@@ -70,15 +70,18 @@ resource "aws_launch_template" "default_node_group" {
   }
 }
 
+# Latest Bottlerocket release for the cluster's Kubernetes version. A new release in SSM rolls the node group on the next apply.
+data "aws_ssm_parameter" "bottlerocket_release_version" {
+  name = "/aws/service/bottlerocket/aws-k8s-${aws_eks_cluster.main.version}/arm64/latest/image_version"
+}
+
 # Managed Bottlerocket node group. The _br suffix is temporary until it is renamed back to default_node_group.
 resource "aws_eks_node_group" "default_node_group_br" {
   cluster_name    = aws_eks_cluster.main.name
   node_group_name = "default_node_group_br"
   node_role_arn   = aws_iam_role.node_group.arn
   subnet_ids      = [var.vpc.subnet_ids.node[0]]
-  # Bottlerocket release version: <os version>-<commit>, from SSM
-  # /aws/service/bottlerocket/aws-k8s-<k8s version>/arm64/<os version>/image_version
-  release_version = "1.72.0-69243314"
+  release_version = nonsensitive(data.aws_ssm_parameter.bottlerocket_release_version.value)
 
   launch_template {
     id      = aws_launch_template.default_node_group.id
