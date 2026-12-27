@@ -30,6 +30,27 @@ resource "aws_eks_addon" "core_dns" {
   cluster_name  = aws_eks_cluster.main.name
   addon_name    = "coredns"
   addon_version = data.aws_eks_addon_version.core_dns.version
+
+  # tolerations replaces the addon default list, so the first two entries are the defaults.
+  # CoreDNS must run on nodes still tainted cni.istio.io/not-ready: ztunnel resolves istiod through it,
+  # and istiod removes the taint only after ztunnel is Ready.
+  configuration_values = jsonencode({
+    tolerations = [
+      {
+        key      = "CriticalAddonsOnly"
+        operator = "Exists"
+      },
+      {
+        key    = "node-role.kubernetes.io/control-plane"
+        effect = "NoSchedule"
+      },
+      {
+        key      = "cni.istio.io/not-ready"
+        operator = "Exists"
+        effect   = "NoSchedule"
+      }
+    ]
+  })
 }
 
 # resource "aws_eks_addon" "pod_identity_agent" {
