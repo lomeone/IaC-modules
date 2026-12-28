@@ -168,6 +168,20 @@ data "aws_iam_policy_document" "karpenter_controller_policy" {
   }
 
   statement {
+    actions = ["ec2:DescribeInstanceStatus"]
+    effect  = "Allow"
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestedRegion"
+      values   = [var.region]
+    }
+
+    resources = ["*"]
+    sid       = "AllowRegionalReadActions"
+  }
+
+  statement {
     actions = ["ec2:TerminateInstances"]
     effect  = "Allow"
 
