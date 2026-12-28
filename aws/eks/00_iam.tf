@@ -471,6 +471,13 @@ resource "aws_iam_policy" "aws_lb_controller" {
       {
         "Effect" : "Allow",
         "Action" : [
+          "secretsmanager:CreateSecret"
+        ],
+        "Resource" : "arn:aws:secretsmanager:*:*:secret:elasticloadbalancing-nlb*"
+      },
+      {
+        "Effect" : "Allow",
+        "Action" : [
           "ec2:DescribeAccountAttributes",
           "ec2:DescribeAddresses",
           "ec2:DescribeAvailabilityZones",
@@ -485,6 +492,7 @@ resource "aws_iam_policy" "aws_lb_controller" {
           "ec2:GetCoipPoolUsage",
           "ec2:DescribeCoipPools",
           "ec2:GetSecurityGroupsForVpc",
+          "ec2:ValidateSecurityGroupQuotasForInterface",
           "ec2:DescribeIpamPools",
           "ec2:DescribeRouteTables",
           "elasticloadbalancing:DescribeLoadBalancers",
