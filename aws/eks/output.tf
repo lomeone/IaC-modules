@@ -6,3 +6,11 @@ output "eks_info" {
     oidc_url = aws_iam_openid_connect_provider.eks_oidc.url
   }
 }
+
+output "security_group_ids" {
+  value = {
+    control_plane = aws_security_group.main["control_plane"].id
+    node          = aws_security_group.main["node"].id
+    pod           = aws_security_group.main["pod"].id
+  }
+}
