@@ -1,37 +1,35 @@
-resource "helm_release" "aws_loadbalancer_controller" {
-  name       = "aws-load-balancer-controller"
-  repository = "https://aws.github.io/eks-charts"
-  chart      = "aws-load-balancer-controller"
-  version    = "3.8.0"
+# The AWS Load Balancer Controller release is managed by Argo CD, and its IRSA
+# role and policy by the root module that owns IAM. These blocks only drop the
+# objects from this module's state; nothing is destroyed.
+# Delete them once every workspace using this module has applied them.
+removed {
+  from = helm_release.aws_loadbalancer_controller
 
-  namespace = "kube-system"
+  lifecycle {
+    destroy = false
+  }
+}
 
-  values = [<<EOF
-image:
-  repository: 396428372646.dkr.ecr.ap-northeast-2.amazonaws.com/ecr-public/eks/aws-load-balancer-controller
+removed {
+  from = aws_iam_role.aws_lb_controller
 
-autoscaling:
-  enabled: true
+  lifecycle {
+    destroy = false
+  }
+}
 
-serviceAccount:
-  annotations:
-    eks.amazonaws.com/role-arn: ${aws_iam_role.aws_lb_controller.arn}
+removed {
+  from = aws_iam_policy.aws_lb_controller
 
-resources:
-  requests:
-    cpu: 100m
-    memory: 128Mi
-  limits:
-    memory: 128Mi
+  lifecycle {
+    destroy = false
+  }
+}
 
-clusterName: ${aws_eks_cluster.main.name}
+removed {
+  from = aws_iam_role_policy_attachment.aws_lb_controller_AmazonEKSLoadBalancerControllerPolicy
 
-region: ${var.region}
-
-vpcId: ${var.vpc.id}
-  EOF
-  ]
-
-  # The new controller version needs its IAM permissions before it rolls out.
-  depends_on = [aws_iam_role_policy_attachment.aws_lb_controller_AmazonEKSLoadBalancerControllerPolicy]
+  lifecycle {
+    destroy = false
+  }
 }
