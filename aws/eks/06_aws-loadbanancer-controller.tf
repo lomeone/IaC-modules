@@ -2,7 +2,7 @@ resource "helm_release" "aws_loadbalancer_controller" {
   name       = "aws-load-balancer-controller"
   repository = "https://aws.github.io/eks-charts"
   chart      = "aws-load-balancer-controller"
-  version    = "3.3.0"
+  version    = "3.8.0"
 
   namespace = "kube-system"
 
@@ -31,4 +31,7 @@ region: ${var.region}
 vpcId: ${var.vpc.id}
   EOF
   ]
+
+  # The new controller version needs its IAM permissions before it rolls out.
+  depends_on = [aws_iam_role_policy_attachment.aws_lb_controller_AmazonEKSLoadBalancerControllerPolicy]
 }
